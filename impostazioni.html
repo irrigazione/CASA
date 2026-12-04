@@ -1,0 +1,42 @@
+
+<!doctype html><html lang="it"><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font:16px Arial;max-width:440px;margin:35px auto;padding:16px}label{display:block;margin:16px 0}input{display:block;width:100%;padding:9px;box-sizing:border-box}button{padding:10px}</style></head>
+<body><h2>CASA - Impostazioni</h2><h3>Modifica password</h3>
+<form onsubmit="event.preventDefault();top.casaFetch('/cambia-password',{method:'POST',body:new URLSearchParams(new FormData(this))}).then(async r=>{alert(await r.text());if(r.ok)top.disconnetti();});">
+<label>Password attuale<input type="password" name="attuale" autocomplete="current-password" required></label>
+<label>Nuova password (minimo 12 caratteri)<input type="password" name="nuova" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+<label>Conferma nuova password<input type="password" name="conferma" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+<button type="submit">Salva nuova password</button></form>
+<hr><h3>Configurazione Wi-Fi</h3>
+<p id="wifiInfo"></p><button onclick="scanWifi()">SCANSIONE RETI WIFI</button><pre id="wifiRis" style="white-space:pre-wrap"></pre>
+<select id="reti" onchange="document.getElementById('ssidNuovo').value=this.value"></select>
+<label>SSID<input id="ssidNuovo" maxlength="32"></label><label>Password Wi-Fi<input id="pwdNuova" type="password" maxlength="64"></label>
+<button onclick="salvaWifi()">SALVA E CONNETTI</button><p id="wifiMsg"></p>
+<p>Accesso emergenza: CASA_SETUP, 192.168.4.1. Password dedicata nel monitor seriale. PRG per 5 secondi.</p>
+<hr><h3>Diagnostica LoRa</h3><button onclick="diag('SCANLORA')">RICERCA CAMPO 6</button> <button onclick="diag('CADLORA')">SCANSIONE AMBIENTALE LORA</button><pre id="loraRis" style="white-space:pre-wrap"></pre>
+<script>window.fetch=(...a)=>top.casaFetch(...a);</script><script>
+async function req(u,o){let r=await fetch(u,o);if(!r.ok)throw Error('HTTP '+r.status);return r.json();}
+async function infoWifi(){try{let j=await req('/wifi-info');document.getElementById('wifiInfo').textContent=j.ssid+' | '+j.ip+' | '+j.rssi+' dBm | '+j.esito;}catch(e){}}
+infoWifi();
+async function scanWifi(){let el=document.getElementById('wifiRis');el.textContent='SCANSIONE IN CORSO';try{await req('/wifi-scan',{method:'POST'});for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,500));let j=await req('/wifi-scan');if(j.pending)continue;let sel=document.getElementById('reti');sel.replaceChildren(new Option('Seleziona rete',''));el.textContent=j.reti.map(x=>{sel.add(new Option(x.ssid,x.ssid));return x.ssid+' | '+x.rssi+' dBm | CH '+x.ch+' | Auth '+x.auth+' | '+x.bssid;}).join('\n')||'Nessuna rete';return;}throw Error('Timeout');}catch(e){el.textContent=e.message;}}
+async function salvaWifi(){let el=document.getElementById('wifiMsg');if(!confirm('La connessione web potrebbe interrompersi. Continuare?'))return;try{await req('/wifi-save',{method:'POST',body:new URLSearchParams({ssid:document.getElementById('ssidNuovo').value,pwd:document.getElementById('pwdNuova').value})});document.getElementById('pwdNuova').value='';el.textContent='Tentativo in corso. Ricollegarsi alla nuova rete o a CASA_SETUP se necessario.';}catch(e){el.textContent=e.message;}}
+async function diag(cmd){let el=document.getElementById('loraRis');el.textContent='SCANSIONE IN CORSO';try{let j=await req('/api?cmd='+cmd);for(let i=0;j.pending&&i<140;i++){await new Promise(r=>setTimeout(r,250));j=await req('/risultato?id='+j.id);}el.textContent=j.response||'Timeout';}catch(e){el.textContent=e.message;}}
+</script><hr><h3>Audio allarmi</h3><label><input type="checkbox" id="audio" style="display:inline;width:auto"> Audio allarmi attivo</label>
+<button type="button" onclick="prova()">PROVA AUDIO (5 bip)</button>
+<p id="esitoAudio" aria-live="polite"></p>
+<script>
+let ctx;
+function suona(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('Audio non supportato');
+ctx=ctx||new C();ctx.resume().then(()=>{if(ctx.state!=='running')throw Error('Audio bloccato');const t=ctx.currentTime+0.08;
+for(let i=0;i<5;i++){let o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;g.gain.value=0;o.connect(g);g.connect(ctx.destination);
+let a=t+i*2;g.gain.setValueAtTime(0,a);g.gain.linearRampToValueAtTime(.18,a+.015);g.gain.setValueAtTime(.18,a+.98);g.gain.linearRampToValueAtTime(0,a+1);o.start(a);o.stop(a+1.02);}
+document.getElementById('esitoAudio').textContent='Prova avviata (verifica il volume del dispositivo).';
+}).catch(e=>document.getElementById('esitoAudio').textContent=e.message);
+}catch(e){document.getElementById('esitoAudio').textContent=e.message;}}
+function prova(){suona();}
+document.getElementById('audio').checked=localStorage.getItem('casa_audio_allarmi')!=='0';
+document.getElementById('audio').addEventListener('change',e=>{
+ localStorage.setItem('casa_audio_allarmi',e.target.checked?'1':'0');
+ document.getElementById('esitoAudio').textContent='Preferenza salvata su questo browser';
+});
+</script></body></html>
