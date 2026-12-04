@@ -17,10 +17,13 @@
 <script>window.fetch=(...a)=>top.casaFetch(...a);</script><script>
 async function req(u,o){let r=await fetch(u,o);if(!r.ok)throw Error('HTTP '+r.status);return r.json();}
 async function infoWifi(){try{let j=await req('/wifi-info');document.getElementById('wifiInfo').textContent=j.ssid+' | '+j.ip+' | '+j.rssi+' dBm | '+j.esito;}catch(e){}}
-infoWifi();
+let wifiInfoBusy=false;
+async function aggiornaWifiInfo(){if(wifiInfoBusy||diagInCorso)return;wifiInfoBusy=true;try{await infoWifi();}finally{wifiInfoBusy=false;}}
+setTimeout(aggiornaWifiInfo,0);setInterval(aggiornaWifiInfo,5000);
 async function scanWifi(){let el=document.getElementById('wifiRis');el.textContent='SCANSIONE IN CORSO';try{await req('/wifi-scan',{method:'POST'});for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,500));let j=await req('/wifi-scan');if(j.pending)continue;let sel=document.getElementById('reti');sel.replaceChildren(new Option('Seleziona rete',''));el.textContent=j.reti.map(x=>{sel.add(new Option(x.ssid,x.ssid));return x.ssid+' | '+x.rssi+' dBm | CH '+x.ch+' | Auth '+x.auth+' | '+x.bssid;}).join('\n')||'Nessuna rete';return;}throw Error('Timeout');}catch(e){el.textContent=e.message;}}
 async function salvaWifi(){let el=document.getElementById('wifiMsg');if(!confirm('La connessione web potrebbe interrompersi. Continuare?'))return;try{await req('/wifi-save',{method:'POST',body:new URLSearchParams({ssid:document.getElementById('ssidNuovo').value,pwd:document.getElementById('pwdNuova').value})});document.getElementById('pwdNuova').value='';el.textContent='Tentativo in corso. Ricollegarsi alla nuova rete o a CASA_SETUP se necessario.';}catch(e){el.textContent=e.message;}}
-async function diag(cmd){let el=document.getElementById('loraRis');el.textContent='SCANSIONE IN CORSO';try{let j=await req('/api?cmd='+cmd);for(let i=0;j.pending&&i<140;i++){await new Promise(r=>setTimeout(r,250));j=await req('/risultato?id='+j.id);}el.textContent=j.response||'Timeout';}catch(e){el.textContent=e.message;}}
+let diagInCorso=false;
+async function diag(cmd){if(diagInCorso)return;diagInCorso=true;let el=document.getElementById('loraRis');el.textContent='SCANSIONE IN CORSO';try{let j=await req('/api?cmd='+cmd);const id=j.id;const limite=Date.now()+90000;while(j.pending&&Date.now()<limite){await new Promise(r=>setTimeout(r,500));j=await req('/risultato?id='+id);}el.textContent=j.pending?'Timeout: esito non disponibile':(j.response||'Risposta assente');}catch(e){el.textContent=e.message;}finally{diagInCorso=false;}}
 </script><hr><h3>Audio allarmi</h3><label><input type="checkbox" id="audio" style="display:inline;width:auto"> Audio allarmi attivo</label>
 <button type="button" onclick="prova()">PROVA AUDIO (5 bip)</button>
 <p id="esitoAudio" aria-live="polite"></p>
