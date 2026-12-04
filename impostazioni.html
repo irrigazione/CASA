@@ -1,6 +1,6 @@
 
 <!doctype html><html lang="it"><head><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{font:16px Arial;max-width:440px;margin:35px auto;padding:16px}label{display:block;margin:16px 0}input{display:block;width:100%;padding:9px;box-sizing:border-box}button{padding:10px}</style></head>
+<style>body{font:16px Arial;max-width:440px;margin:35px auto;padding:16px}label{display:block;margin:16px 0}input{display:block;width:100%;padding:9px;box-sizing:border-box}button{padding:10px}.in-attesa::before{content:"";display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-right:8px;animation:gira34 .7s linear infinite}@keyframes gira34{to{transform:rotate(360deg)}}</style></head>
 <body><h2>CASA - Impostazioni</h2><h3>Modifica password</h3>
 <form onsubmit="event.preventDefault();top.casaFetch('/cambia-password',{method:'POST',body:new URLSearchParams(new FormData(this))}).then(async r=>{alert(await r.text());if(r.ok)top.disconnetti();});">
 <label>Password attuale<input type="password" name="attuale" autocomplete="current-password" required></label>
@@ -24,6 +24,7 @@ async function scanWifi(){let el=document.getElementById('wifiRis');el.textConte
 async function salvaWifi(){let el=document.getElementById('wifiMsg');if(!confirm('La connessione web potrebbe interrompersi. Continuare?'))return;try{await req('/wifi-save',{method:'POST',body:new URLSearchParams({ssid:document.getElementById('ssidNuovo').value,pwd:document.getElementById('pwdNuova').value})});document.getElementById('pwdNuova').value='';el.textContent='Tentativo in corso. Ricollegarsi alla nuova rete o a CASA_SETUP se necessario.';}catch(e){el.textContent=e.message;}}
 let diagInCorso=false;
 async function diag(cmd){if(diagInCorso)return;diagInCorso=true;let el=document.getElementById('loraRis');el.textContent='SCANSIONE IN CORSO';try{let j=await req('/api?cmd='+cmd);const id=j.id;const limite=Date.now()+90000;while(j.pending&&Date.now()<limite){await new Promise(r=>setTimeout(r,500));j=await req('/risultato?id='+id);}el.textContent=j.pending?'Timeout: esito non disponibile':(j.response||'Risposta assente');}catch(e){el.textContent=e.message;}finally{diagInCorso=false;}}
+for(const name of ['scanWifi','salvaWifi','diag']){const fn=window[name];window[name]=async function(...args){const b=document.activeElement;if(b?.tagName==='BUTTON'){b.disabled=true;b.dataset.old=b.textContent;b.classList.add('in-attesa');}try{return await fn(...args);}finally{if(b?.dataset.old){b.classList.remove('in-attesa');b.textContent=b.dataset.old;b.disabled=false;delete b.dataset.old;}}};}
 </script><hr><h3>Audio allarmi</h3><label><input type="checkbox" id="audio" style="display:inline;width:auto"> Audio allarmi attivo</label>
 <button type="button" onclick="prova()">PROVA AUDIO (5 bip)</button>
 <p id="esitoAudio" aria-live="polite"></p>
