@@ -18,7 +18,7 @@ async function req(u,o){let r=await fetch(u,o);if(!r.ok)throw Error('HTTP '+r.st
 async function infoWifi(){try{let c=await req("/cache");if(c.titolo)document.getElementById("titoloImpostazioni").textContent=c.titolo;let j=await req('/wifi-info');document.getElementById('wifiInfo').textContent=j.ssid+' | '+j.ip+' | '+j.rssi+' dBm | '+j.esito;}catch(e){}}
 let wifiInfoBusy=false;
 async function aggiornaWifiInfo(){if(wifiInfoBusy||diagInCorso)return;wifiInfoBusy=true;try{await infoWifi();}finally{wifiInfoBusy=false;}}
-setTimeout(aggiornaWifiInfo,0);setInterval(aggiornaWifiInfo,5000);
+setTimeout(aggiornaWifiInfo,0);
 async function scanWifi(){let el=document.getElementById('wifiRis');el.textContent='SCANSIONE IN CORSO';try{await req('/wifi-scan',{method:'POST'});for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,500));let j=await req('/wifi-scan');if(j.pending)continue;let sel=document.getElementById('reti');sel.replaceChildren(new Option('Seleziona rete',''));el.textContent=j.reti.map(x=>{sel.add(new Option(x.ssid,x.ssid));return x.ssid+' | '+x.rssi+' dBm | CH '+x.ch+' | Auth '+x.auth+' | '+x.bssid;}).join('\n')||'Nessuna rete';return;}throw Error('Timeout');}catch(e){el.textContent=e.message;}}
 async function salvaWifi(){let el=document.getElementById('wifiMsg');if(!confirm('La connessione web potrebbe interrompersi. Continuare?'))return;try{await req('/wifi-save',{method:'POST',body:new URLSearchParams({ssid:document.getElementById('ssidNuovo').value,pwd:document.getElementById('pwdNuova').value})});document.getElementById('pwdNuova').value='';el.textContent='Tentativo in corso. Ricollegarsi alla nuova rete o a CASA_SETUP se necessario.';}catch(e){el.textContent=e.message;}}
 let diagInCorso=false;
@@ -42,4 +42,4 @@ document.getElementById('audio').addEventListener('change',e=>{
  localStorage.setItem('casa_audio_allarmi',e.target.checked?'1':'0');
  document.getElementById('esitoAudio').textContent='Preferenza salvata su questo browser';
 });
-</script></body></html>
+</script><script>new ResizeObserver(()=>{const f=window.frameElement;if(f)f.style.height=document.body.scrollHeight+24+"px";}).observe(document.body);</script></body></html>

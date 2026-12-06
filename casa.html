@@ -256,30 +256,31 @@ input[type="number"] {
 .rotella{width:19px;height:19px;border:3px solid #b3cee5;border-top-color:#176b9c;border-radius:50%;display:inline-block;animation:gira .75s linear infinite}
 @keyframes gira{to{transform:rotate(360deg)}}
 @media(max-width:600px){.schede{order:3;flex-basis:100%}.schede .scheda{flex:1 1 42%;font-size:13px}.intestazione-sezione h2{font-size:19px}}
+body{padding:6px;overflow-wrap:anywhere}.testata{position:static;gap:4px;padding:6px;display:grid;grid-template-columns:1fr auto}.testata strong{grid-column:1/-1;font-size:14px}.schede{grid-column:1/-1;order:3;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.schede .scheda{min-height:32px;padding:5px;border-width:1px;margin:0;font-size:13px}.esci{grid-column:2;grid-row:1;padding:5px;font-size:12px}.barra-fissa{position:static!important}.sezione{padding:8px}.impostazioni-frame{height:1px;display:block}html{overflow:hidden}#tab-stato .stop{width:100%}
 </style>
 </head>
 
 <body>
 
-<header class="testata"><strong id="titoloFirmware">IRRIGAZIONE LORA</strong>
+<header class="testata"><span style="font-size:12px;color:#176b32">Bluetooth collegato · PWA v41</span><strong id="titoloFirmware">IRRIGAZIONE LORA</strong>
 <nav class="schede" aria-label="Navigazione">
 <button class="scheda attiva" data-tab="stato" onclick="mostraScheda('stato')">Stato</button>
 <button class="scheda" data-tab="manuale" onclick="mostraScheda('manuale')">Manuale</button>
 <button class="scheda" data-tab="programmazione" onclick="mostraScheda('programmazione')">Programmazione</button>
-<button class="scheda" data-tab="log" onclick="mostraScheda('log')">LOG</button>
+
 <button class="scheda" data-tab="impostazioni" onclick="mostraScheda('impostazioni')">Impostazioni</button>
 </nav>
 <a class="esci" href="#" onclick="parent.disconnetti();return false">ESCI</a></header>
 <div id="indicatoreAttesa" role="status" aria-live="polite" hidden><span class="rotella"></span><span id="testoAttesa">Operazione in corso...</span></div>
     <div id="avvisoAllarme" role="alert" style="display:none;background:#b00020;color:white;padding:8px;border-radius:6px"></div>
 <div id="messaggioPagina" role="status" hidden></div>
-<div id="tab-stato" class="pagina-tab"><div class="barra-fissa" role="status" aria-live="polite">
+<div id="tab-stato" class="pagina-tab"><button class="stop" onclick="invia('STOP')">STOP - CHIUDI TUTTE</button><div class="barra-fissa" role="status" aria-live="polite">
   <div class="barra-sinistra">
 
     <div id="orologioCasa">ORA CASA: sincronizzazione in attesa...</div>
     <div id="messaggio">In attesa di aggiornamento...</div>
     <div id="reteStato">Wi-Fi: verifica...</div>
-    <div id="campoStato">CAMPO 6: verifica...</div>
+    <div id="ultimoStato">Ultima lettura da CASA: —</div><div id="campoStato">CAMPO 6: verifica...</div>
     <div id="memoria">MEMORIA CAMPO 6: VERIFICA</div>
   </div>
   <div class="barra-destra" id="dettagliValvole" aria-label="Stato delle cinque valvole"></div>
@@ -309,25 +310,11 @@ input[type="number"] {
 <button class="salva" id="pulsanteSalva" onclick="salvaProgrammi()">SALVA PROGRAMMI SU CAMPO 6</button>
 </div>
 </section>
-<section id="tab-log" class="pagina-tab" hidden>
-<div class="sezione" id="logSezione">
-<h2>LOG EVENTI — CAMPO 6</h2>
-<p class="nota">Archivio permanente su CAMPO 6 (ultimi 500 eventi). Premi AGGIORNA per recuperare gli eventi.</p>
-<div class="log-filtri">
-<label>Valvola<select id="logValvola"><option value="">Tutte</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="0">Eventi generali</option></select></label>
-<label>Tipo<select id="logTipo"><option value="">Tutti</option></select></label>
-<label>Dal giorno<input type="date" id="logDa"></label>
-<label>Al giorno<input type="date" id="logA"></label>
-</div>
-<div class="riga" style="flex-wrap:wrap"><button onclick="aggiornaLog()" id="logAggiorna">AGGIORNA</button><button onclick="caricaAltriLog()" id="logAltri" disabled>CARICA ALTRI 50</button><button onclick="esportaLog()" id="logCSV">ESPORTA CSV</button><button class="danger" onclick="cancellaLog()" id="logCancella">CANCELLA LOG</button></div>
-<p class="nota" id="logMessaggio">LOG non ancora letto</p>
-<div class="log-scroll"><table><thead><tr><th>Data e ora (Canarie)</th><th>Evento</th><th>Valvola</th><th>Dettaglio</th><th>Valore</th><th>Seq.</th></tr></thead><tbody id="logRighe"></tbody></table></div>
-</div>
-</section>
+
 <section id="tab-impostazioni" class="pagina-tab" hidden>
 <h2>IMPOSTAZIONI</h2>
 <div class="sezione"><p class="nota">Configurazione di CASA. La modifica password mantiene la procedura protetta esistente.</p>
-<iframe title="Impostazioni CASA" src="impostazioni.html" class="impostazioni-frame"></iframe></div>
+<iframe title="Impostazioni CASA" id="settingsFrame" class="impostazioni-frame"></iframe></div>
 </section>
 </div>
 
@@ -447,8 +434,8 @@ function modificato(eventoUtente=false){if(eventoUtente===true || (eventoUtente 
 function encodeDue(p){let a=[];for(let x of p){let [h,m]=x.ora.split(':').map(Number),t=h*60+m;a.push(x.attivo?1:0,t&255,t>>8,x.durata&255,x.durata>>8,x.giorni);}return bytesHex(a);}
 async function caricaProgrammi(){if(operazione)return;if(bozza){msg('Modifiche non salvate: non sovrascrivo la bozza',true);return;}operazione=true;try{let mem=await api('MEMORIA');if(!mem.ok)throw Error(mem.response);ultimaMemoria='MEMORIA CAMPO 6: '+(mem.response==='MEMORIA:OK'?'OK':mem.response==='MEMORIA:VUOTA'?'VUOTA':mem.response.replace(/^MEMORIA:/,''));$('memoria').textContent=ultimaMemoria;if(mem.response==='MEMORIA:VUOTA'){revisione=0;programmi=Array.from({length:10},()=>({attivo:false,ora:'00:00',durata:1,giorni:0}));}else{let r=await api('PROGRAMMI');if(!r.ok)throw Error(r.response);let a=r.response.split(':');if(a.length!==4||!/^\d+$/.test(a[1]))throw Error('Formato programmi');let bytes=hexBytes(a[2]);if(crc32(bytes)!==(parseInt(a[3],16)>>>0))throw Error('CRC non valido');revisione=Number(a[1]);programmi=Array.from({length:10},(_,i)=>{let x=bytes.slice(i*6,i*6+6),t=x[1]+256*x[2];return {attivo:!!x[0],ora:String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'),durata:x[3]+256*x[4],giorni:x[5]};});}visualizza();bozza=false;msg('Programmi letti da CAMPO 6');}catch(e){msg('Errore lettura programmi: '+e.message,true);}finally{operazione=false;modificato(false);}}
 async function salvaValvola(v){if(operazione||!online||revisione===null)return;let p;try{p=leggi();valida(p,v);}catch(e){msg('PROGRAMMAZIONE NON VALIDA: '+e.message,true);return;}operazione=true;msg('COMANDO IN CORSO');modificato(false);try{let hex=encodeDue(p.slice(v*2,v*2+2));let r=await api('SALVAV:'+(v+1)+':'+hex+':'+revisione);if(!r.ok)throw Error(r.response);let seq=Number(r.response.split(':').pop());let check=await api('PROGRAMMI');if(!check.ok)throw Error('SALVATAGGIO NON CONFERMATO: rilettura fallita');let parts=check.response.split(':');if(parts.length!==4||Number(parts[1])!==seq)throw Error('SALVATAGGIO NON CONFERMATO');let b=hexBytes(parts[2]);if(crc32(b)!==(parseInt(parts[3],16)>>>0)||bytesHex(b.slice(v*12,v*12+12))!==hex)throw Error('SALVATAGGIO NON CONFERMATO');revisione=seq;programmi.splice(v*2,2,...p.slice(v*2,v*2+2));bozza=false;msg('VALVOLA '+(v+1)+' SALVATA E VERIFICATA');}catch(e){msg('MODIFICA NON RIUSCITA: '+e.message,true);}finally{operazione=false;modificato(false);}}
-async function invia(cmd){if(cmd==='STOP'&&operazione){try{let r=await api(cmd);if(!r.ok)throw Error(r.response);msg('Confermato: '+r.response);}catch(e){msg('STOP NON CONFERMATO: '+e.message,true);}return;}if(operazione)return;operazione=true;msg('COMANDO IN CORSO');document.querySelectorAll('button.apri,button.chiudi').forEach(x=>x.disabled=true);try{let r=await api(cmd);if(!r.ok)throw Error(r.response);msg('Confermato: '+r.response);}catch(e){msg('COMANDO NON CONFERMATO: '+e.message,true);}finally{operazione=false;document.querySelectorAll('button.apri,button.chiudi,button.stop').forEach(x=>x.disabled=!online);await aggiornaStato(true);}}
-async function aggiornaStato(silenzioso=false){try{let r=await fetch('/cache',{cache:'no-store'});if(r.status===401){parent.disconnetti();return;}let d=await r.json();online=d.online;if(d.titolo)$('titoloFirmware').textContent=d.titolo;$('campoStato').textContent='LoRa / CAMPO 6: '+(online?'COLLEGATO':'NON RAGGIUNGIBILE');if(!online){msg('COMUNICAZIONE CAMPO6 INTERROTTA'+(interruzioneUI?' — Dal '+logOra(interruzioneUI):''),true);$('memoria').textContent='MEMORIA CAMPO 6: NON DISPONIBILE';}else if($('messaggio').textContent.startsWith('COMUNICAZIONE CAMPO6 INTERROTTA')){msg('CAMPO 6 COLLEGATO');$('memoria').textContent=ultimaMemoria;}if(!online){statoConfermato='?????';}if(online&&/^[01]{5}$/.test(d.stato)){statoConfermato=d.stato;for(let i=0;i<5;i++){let e=$('v'+(i+1));e.textContent=d.stato[i]==='1'?'APERTA':'CHIUSA';e.className='stato '+(d.stato[i]==='1'?'aperta':'chiusa');}}if(d.dettagli.startsWith('DETTAGLI:')){dettaglio=d.dettagli.slice(9).split(',').map(x=>{x=x.trim();return {tipo:/^[MAC]\d+$/.test(x)?x[0]:'?',sec:Number(x.slice(1))||0};});ultimoDettaglio=Date.now();}if(!operazione)document.querySelectorAll('button.apri,button.chiudi,button.stop').forEach(x=>x.disabled=!online);modificato(false);}catch(e){online=false;if(!silenzioso)msg('CASA non raggiungibile',true);}}
+async function invia(cmd){if(cmd==='STOP'&&operazione){try{let r=await api(cmd);if(!r.ok)throw Error(r.response);msg('Confermato: '+r.response);}catch(e){msg('STOP NON CONFERMATO: '+e.message,true);}return;}if(operazione)return;operazione=true;msg('COMANDO IN CORSO');document.querySelectorAll('button.apri,button.chiudi').forEach(x=>x.disabled=true);try{let r=await api(cmd);if(!r.ok)throw Error(r.response);msg('Confermato: '+r.response);}catch(e){msg('COMANDO NON CONFERMATO: '+e.message,true);}finally{operazione=false;document.querySelectorAll('button.apri,button.chiudi').forEach(x=>x.disabled=!online);await aggiornaStato(true);}}
+async function aggiornaStato(silenzioso=false){try{let r=await fetch('/cache',{cache:'no-store'});if(r.status===401){parent.disconnetti();return;}let d=await r.json();online=d.online;$('ultimoStato').textContent='Ultima lettura da CASA: '+new Date().toLocaleTimeString('it-IT',{timeZone:'Atlantic/Canary'});if(d.titolo)$('titoloFirmware').textContent=d.titolo;$('campoStato').textContent='LoRa / CAMPO 6: '+(online?'COLLEGATO':'NON RAGGIUNGIBILE');if(!online){msg('COMUNICAZIONE CAMPO6 INTERROTTA'+(interruzioneUI?' — Dal '+logOra(interruzioneUI):''),true);$('memoria').textContent='MEMORIA CAMPO 6: NON DISPONIBILE';}else if($('messaggio').textContent.startsWith('COMUNICAZIONE CAMPO6 INTERROTTA')){msg('CAMPO 6 COLLEGATO');$('memoria').textContent=ultimaMemoria;}if(!online){statoConfermato='?????';}if(online&&/^[01]{5}$/.test(d.stato)){statoConfermato=d.stato;for(let i=0;i<5;i++){let e=$('v'+(i+1));e.textContent=d.stato[i]==='1'?'APERTA':'CHIUSA';e.className='stato '+(d.stato[i]==='1'?'aperta':'chiusa');}}if(d.dettagli.startsWith('DETTAGLI:')){dettaglio=d.dettagli.slice(9).split(',').map(x=>{x=x.trim();return {tipo:/^[MAC]\d+$/.test(x)?x[0]:'?',sec:Number(x.slice(1))||0};});ultimoDettaglio=Date.now();}if(!operazione)document.querySelectorAll('button.apri,button.chiudi').forEach(x=>x.disabled=!online);modificato(false);}catch(e){online=false;if(!silenzioso)msg('CASA non raggiungibile',true);}}
 async function reteStato(){try{let r=await fetch('/wifi-info');if(!r.ok)return;let d=await r.json();$('reteStato').textContent='Wi-Fi: '+(d.ip==='0.0.0.0'?'NON CONNESSO':d.ssid+' | '+d.ip+' | '+d.rssi+' dBm');}catch(e){$('reteStato').textContent='Wi-Fi: stato non disponibile';}}
 function formatTempo(sec){sec=Math.max(0,Math.floor(sec));return String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');}
 let statoConfermato='?????';
@@ -474,33 +461,14 @@ function countdown(){
 // LOG v22: consultazione esplicita, paginazione, filtri sull'intero archivio e CSV.
 const logNomi={1:'Avvio CAMPO 6',2:'Orologio sincronizzato',3:'Errore orologio',4:'Apertura manuale',5:'Chiusura manuale',6:'Apertura automatica',7:'Chiusura automatica',8:'STOP',9:'Programma modificato',10:'Errore',11:'LOG cancellato'};
 let logEventi=new Map(),logSequenza=0,logPrimo=1,logProssimo=0,logTotale=0,logOccupato=false,logInizializzato=false,logStato='';
-function logMessaggio(t,errore=false){$('logMessaggio').textContent=t;$('logMessaggio').style.color=errore?'#b00020':'#555';}
-function logBlocca(b){logOccupato=b;for(const id of ['logAggiorna','logCSV','logCancella'])$(id).disabled=b;$('logAltri').disabled=b||!logProssimo;}
 function logOra(utc){if(!utc)return 'Ora non disponibile';return new Intl.DateTimeFormat('it-IT',{timeZone:'Atlantic/Canary',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(utc*1000));}
-function logData(utc){if(!utc)return '';let p=new Intl.DateTimeFormat('en-CA',{timeZone:'Atlantic/Canary',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(utc*1000));let get=k=>p.find(x=>x.type===k)?.value||'';return get('year')+'-'+get('month')+'-'+get('day');}
-function logFiltrato(e){let v=$('logValvola').value,t=$('logTipo').value,da=$('logDa').value,a=$('logA').value,d=logData(e.utc);return (v===''||e.valvola===Number(v))&&(t===''||e.tipo===Number(t))&&(!da||d>=da)&&(!a||d<=a);}
-function logRiga(e){return [logOra(e.utc),logNomi[e.tipo]||('Tipo '+e.tipo),e.valvola||'—',e.dettaglio,e.valore,e.seq];}
-function mostraLog(){let arr=[...logEventi.values()].filter(logFiltrato).sort((a,b)=>b.seq-a.seq);$('logRighe').replaceChildren();for(const e of arr){let tr=document.createElement('tr');for(const valore of logRiga(e)){let td=document.createElement('td');td.textContent=String(valore);tr.appendChild(td);} $('logRighe').appendChild(tr);}if(!arr.length){let tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.textContent='Nessun evento caricato corrispondente ai filtri';tr.appendChild(td);$('logRighe').appendChild(tr);}}
-// Tutti i browser consultano la cache permanente di CASA, non interrogano CAMPO.
-async function logLocale(before=0){let r=await fetch('/loglocal?before='+before,{cache:'no-store'});if(r.status===401){parent.disconnetti();throw Error('Sessione scaduta');}if(!r.ok)throw Error('HTTP '+r.status);return await r.json();}
-async function leggiCacheLog(altri=false){let d=await logLocale(altri?logProssimo:0);if(!d.ok)throw Error(d.errore||'Archivio CASA non disponibile');if(!altri)logEventi.clear();for(const e of d.eventi)logEventi.set(e.seq,e);logTotale=d.totale;logSequenza=d.seq;logStato=d.stato;logPrimo=d.primo;logProssimo=d.next||0;logInizializzato=true;mostraLog();$('logAltri').disabled=logOccupato||!logProssimo;logMessaggio('Visualizzati '+logEventi.size+' di '+logTotale+' eventi in cache'+(d.sincronizza?' — sincronizzazione in corso':'')+(d.errore?' — '+d.errore:''));return d;}
-async function aggiornaLog(){if(logOccupato)return;logBlocca(true);try{await leggiCacheLog();let r=await fetch('/logsync',{method:'POST'});if(!r.ok)throw Error('Avvio sincronizzazione fallito');let inizio=Date.now();while(Date.now()-inizio<180000){await new Promise(r=>setTimeout(r,1200));let q=await fetch('/logstatus',{cache:'no-store'});if(!q.ok)throw Error('HTTP '+q.status);let d=await q.json();if(!d.sincronizza){if(d.errore)throw Error(d.errore);await leggiCacheLog();return;}}throw Error('Timeout sincronizzazione LOG');}catch(e){logMessaggio('LOG: '+e.message,true);}finally{logBlocca(false);}}
-async function caricaAltriLog(){if(logOccupato||!logProssimo)return;logBlocca(true);try{await leggiCacheLog(true);}catch(e){logMessaggio(e.message,true);}finally{logBlocca(false);}}
-async function esportaLog(){if(logOccupato)return;logBlocca(true);try{await leggiCacheLog();while(logProssimo)await leggiCacheLog(true);let arr=[...logEventi.values()].filter(logFiltrato).sort((a,b)=>b.seq-a.seq);const quote=x=>'"'+String(x).replaceAll('"','""')+'"';let righe=[['Data e ora Canarie','Evento','Valvola','Dettaglio','Valore','Sequenza'],...arr.map(logRiga)];let csv='\uFEFF'+righe.map(r=>r.map(quote).join(';')).join('\r\n');let blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='CAMPO6_LOG_'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);logMessaggio('CSV esportato: '+arr.length+' eventi.');}catch(e){logMessaggio(e.message,true);}finally{logBlocca(false);}}
-async function cancellaLog(){if(logOccupato)return;if(!confirm('Cancellare DEFINITIVAMENTE il LOG su CAMPO 6 e la copia su CASA?'))return;logBlocca(true);try{let r=await api('LOGCLEAR');if(!r.ok||r.response!=='OK:LOG_CANCELLATO')throw Error(r.response);await fetch('/logreset',{method:'POST'});await leggiCacheLog();logMessaggio('LOG cancellato. Premi AGGIORNA per sincronizzare il nuovo evento.');}catch(e){logMessaggio('Cancellazione non confermata: '+e.message,true);}finally{logBlocca(false);}}
-async function apriLog(){if(logInizializzato||logOccupato)return;mostraAttesa('Lettura LOG...');logBlocca(true);try{await leggiCacheLog();}catch(e){logMessaggio(e.message,true);}finally{logBlocca(false);terminaAttesa();}}
-for(let [k,n] of Object.entries(logNomi)){let o=document.createElement('option');o.value=k;o.textContent=n;$('logTipo').appendChild(o);}
-for(let id of ['logValvola','logTipo','logDa','logA'])$(id).addEventListener('change',mostraLog);
-
- 
-// Navigazione locale: le sezioni mantengono lo stato senza ricaricare la pagina.
 function mostraScheda(nome){
-  for(const id of ['stato','manuale','programmazione','log','impostazioni']){
+  for(const id of ['stato','manuale','programmazione','impostazioni']){
     document.getElementById('tab-'+id).hidden=(id!==nome);
     document.querySelector('[data-tab="'+id+'"]').classList.toggle('attiva',id===nome);
   }
   $('messaggioPagina').hidden=nome==='stato';
-  if(nome==='log')apriLog();
+  if(nome==='impostazioni'&&!$('settingsFrame').getAttribute('src'))$('settingsFrame').src='impostazioni.html';requestAnimationFrame(()=>parent.resizeUI());
 }
 // Indicatore soltanto per operazioni avviate dall'utente, non per polling periodico.
 let atteseUI=0;
@@ -514,14 +482,13 @@ function avvolgiOperazione(nome,testo){
     const b=document.activeElement;const lock=b?.tagName==='BUTTON'&&!b.classList.contains('scheda')&&!b.classList.contains('stop');if(lock){b.classList.add('in-attesa');b.disabled=true;}
     mostraAttesa(testo);
     try{return await originale.apply(this,args);}
-    finally{if(lock){b.classList.remove('in-attesa');b.disabled=false;modificato(false);if(b.id==='logAltri')b.disabled=!logProssimo;}terminaAttesa();}
+    finally{if(lock){b.classList.remove('in-attesa');b.disabled=false;modificato(false);}terminaAttesa();}
   };
 }
 for(const [nome,testo] of [
  ['caricaProgrammi','Lettura programmi...'],['salvaValvola','Salvataggio programma...'],
  ['invia','Invio comando...'],['aggiornaStato','Aggiornamento stato...'],
- ['aggiornaLog','Lettura LOG...'],['caricaAltriLog','Caricamento altri eventi...'],
- ['esportaLog','Esportazione CSV...'],['cancellaLog','Cancellazione LOG...']
+ 
 ])avvolgiOperazione(nome,testo);
 
 // La barra riepilogo rimane sotto la testata, anche quando questa va su due righe.
@@ -531,8 +498,9 @@ function aggiornaAltezzaTestata(){
 aggiornaAltezzaTestata();
 window.addEventListener('resize',aggiornaAltezzaTestata);
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(aggiornaAltezzaTestata).observe(document.querySelector('.testata'));
-crea();visualizza();reteStato();setInterval(reteStato,30000);aggiornaStato().then(()=>caricaProgrammi());setInterval(()=>aggiornaStato(true),10000);setInterval(countdown,1000);leggiOraCasa();setInterval(mostraOraCasa,1000);setInterval(leggiOraCasa,30000);controllaAllarmi();setInterval(controllaAllarmi,3000);
-let ultimoTouch=0;function touch(){if(Date.now()-ultimoTouch<5000)return;ultimoTouch=Date.now();fetch('/touch',{method:'POST'}).then(r=>{if(r.status===401)parent.disconnetti();}).catch(()=>{});}window.addEventListener('pointerdown',touch);window.addEventListener('keydown',touch);
+crea();visualizza();modificato(false);document.querySelectorAll('button.apri,button.chiudi').forEach(x=>x.disabled=true);let polling=false;let lastRete=0;async function poll(){if(polling||operazione||atteseUI||parent.casaBusy())return;polling=true;try{await aggiornaStato(true);if(!operazione&&!atteseUI)await controllaAllarmi();if(Date.now()-lastRete>30000&&!operazione&&!atteseUI){lastRete=Date.now();await reteStato();await leggiOraCasa();}}finally{polling=false;}}poll();setInterval(poll,10000);setInterval(countdown,1000);setInterval(mostraOraCasa,1000);
+new ResizeObserver(()=>parent.resizeUI()).observe(document.body);
+let ultimoTouch=0;function touch(){if(Date.now()-ultimoTouch<5000||parent.casaBusy())return;ultimoTouch=Date.now();fetch('/touch',{method:'POST'}).then(r=>{if(r.status===401)parent.disconnetti();}).catch(()=>{});}window.addEventListener('pointerdown',touch);window.addEventListener('keydown',touch);
 </script>
 
 </body>
