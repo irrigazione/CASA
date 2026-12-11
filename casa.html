@@ -261,12 +261,13 @@ input[type="number"] {
 @keyframes gira{to{transform:rotate(360deg)}}
 @media(max-width:600px){.schede{order:3;flex-basis:100%}.schede .scheda{flex:1 1 42%;font-size:13px}.intestazione-sezione h2{font-size:19px}}
 body{padding:6px;overflow-wrap:anywhere}.testata{position:static;gap:4px;padding:6px;display:grid;grid-template-columns:1fr auto}.testata strong{grid-column:1/-1;font-size:14px}.schede{grid-column:1/-1;order:3;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.schede .scheda{min-height:32px;padding:5px;border-width:1px;margin:0;font-size:13px}.esci{grid-column:2;grid-row:1;padding:5px;font-size:12px}.barra-fissa{position:static!important}.sezione{padding:8px}.impostazioni-frame{height:1px;display:block}html{overflow:hidden}#tab-stato .stop{width:100%}
+.positivo{color:#176b32}.avviso{color:#9e4b02}.errore{color:#b00020}.neutro{color:#333}
 </style>
 </head>
 
 <body>
 
-<header class="testata"><span style="font-size:12px;color:#176b32">Bluetooth collegato · PWA v42</span><strong id="titoloFirmware">IRRIGAZIONE LORA</strong>
+<header class="testata"><span style="font-size:12px;color:#176b32">Bluetooth collegato · PWA v44</span><strong id="titoloFirmware">IRRIGAZIONE LORA</strong>
 <nav class="schede" aria-label="Navigazione">
 <button class="scheda attiva" data-tab="stato" onclick="mostraScheda('stato')">Stato</button>
 <button class="scheda" data-tab="manuale" onclick="mostraScheda('manuale')">Manuale</button>
@@ -284,11 +285,14 @@ body{padding:6px;overflow-wrap:anywhere}.testata{position:static;gap:4px;padding
     <div id="orologioCasa">ORA CASA: sincronizzazione in attesa...</div>
     <div id="messaggio">In attesa di aggiornamento...</div>
     <div id="reteStato">Wi-Fi: verifica...</div>
-    <div id="ultimoStato">Ultima lettura da CASA: —</div><div id="campoStato">CAMPO 6: verifica...</div>
-    <div id="memoria">MEMORIA CAMPO 6: VERIFICA</div>
+    <div id="campoStato" class="neutro">CAMPO 6: IN ATTESA</div>
+    <div id="memoria">MEMORIA CAMPO 6: IN ATTESA</div>
+    <div id="batteriaCampo">Batteria CAMPO 6: In attesa</div>
+    <div id="ultimoStato">Ultimo aggiornamento CAMPO 6: —</div>
   </div>
   <div class="barra-destra" id="dettagliValvole" aria-label="Stato delle cinque valvole"></div>
 </div>
+<button class="aggiorna" onclick="aggiornaStato()">AGGIORNA STATO</button>
 </div>
 <div id="popupAllarme" role="alertdialog" aria-modal="true" aria-labelledby="titoloAllarme" style="display:none;position:fixed;inset:0;background:#0009;z-index:300;align-items:center;justify-content:center;padding:16px">
   <div style="background:white;border:3px solid #b00020;border-radius:12px;padding:22px;max-width:420px;width:100%;box-sizing:border-box;box-shadow:0 10px 30px #0004">
@@ -307,8 +311,8 @@ body{padding:6px;overflow-wrap:anywhere}.testata{position:static;gap:4px;padding
 </section>
 <section id="tab-programmazione" class="pagina-tab" hidden>
 <div class="intestazione-sezione"><h2>PROGRAMMAZIONE — CAMPO 6</h2>
-<button class="pulsante-piccolo" onclick="caricaProgrammi()">LEGGI PROGRAMMI</button></div>
-<p class="nota">Programmi letti dalla memoria permanente di CAMPO 6. Ogni valvola dispone di due fasce indipendenti, con durata in minuti e giorni settimanali.</p>
+<button class="pulsante-piccolo" onclick="caricaProgrammi()">LEGGI DA CAMPO 6</button></div>
+<p class="nota">All’apertura vengono letti i programmi dalla copia CASA. Ogni valvola dispone di due fasce indipendenti, con durata in minuti e giorni settimanali.</p>
 <div class="sezione">
 <div id="programmi"></div>
 <button class="salva" id="pulsanteSalva" onclick="salvaProgrammi()">SALVA PROGRAMMI SU CAMPO 6</button>
@@ -326,7 +330,7 @@ body{padding:6px;overflow-wrap:anywhere}.testata{position:static;gap:4px;padding
 const giorniNomi=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
 let programmi=Array.from({length:10},()=>({attivo:false,ora:'00:00',durata:1,giorni:0}));
 let revisione=null, operazione=false, bozza=false, online=false, ultimoDettaglio=Date.now();
-let ultimaMemoria='MEMORIA CAMPO 6: VERIFICA';
+function sessioneScaduta(){parent.disconnetti();}
 // v28: un ID allarme generato da CASA, condiviso da tutti i browser.
 let ultimoAllarmeVisto=null, audioAllarmiAttivo=localStorage.getItem('casa_audio_allarmi')!=='0', audioSbloccato=false, audioCtx=null;
 function sbloccaAudio(){
@@ -356,7 +360,7 @@ function chiudiPopupAllarme(){document.getElementById('popupAllarme').style.disp
 let interruzioneUI=0;
 async function controllaAllarmi(){
  try {const r=await fetch('/allarmi',{cache:'no-store'});
-   if(!r.ok)return;const d=await r.json();interruzioneUI=d.dal||0;if(d.attivo&&!online&&interruzioneUI)msg("COMUNICAZIONE CAMPO6 INTERROTTA — Dal "+logOra(interruzioneUI),true);audioAllarmiAttivo=localStorage.getItem('casa_audio_allarmi')!=='0';
+   if(!r.ok)return;const d=await r.json();interruzioneUI=d.dal||0;audioAllarmiAttivo=localStorage.getItem('casa_audio_allarmi')!=='0';
    const barra=document.getElementById('avvisoAllarme');
    barra.style.display=d.attivo?'block':'none';
    if(d.attivo){const t=d.dal?' — Dal '+logOra(d.dal):' — Ora non disponibile';barra.textContent='ALLARME: '+d.messaggio+t;}
@@ -436,10 +440,150 @@ function leggi(){return programmi.map((_,i)=>{let attivo=$('attivo'+i).checked,o
 function valida(lista,v){const occ=new Int8Array(10080);for(let f=0;f<2;f++){let p=lista[v*2+f];if(!p.attivo)continue;let [h,m]=p.ora.split(':').map(Number);for(let d=0;d<7;d++)if(p.giorni&(1<<d))for(let k=0;k<p.durata;k++){let t=(d*1440+h*60+m+k)%10080;if(occ[t])throw Error('Sovrapposizione tra FASCIA 1 e FASCIA 2');occ[t]=f+1;}}}
 function modificato(eventoUtente=false){if(eventoUtente===true || (eventoUtente && eventoUtente.type))bozza=true;try{let p=leggi();for(let v=0;v<5;v++){let e=$('errore'+v);try{valida(p,v);e.textContent='';$('salva'+v).disabled=!online||operazione||revisione===null;}catch(x){e.textContent=x.message;$('salva'+v).disabled=true;}}}catch(e){msg('PROGRAMMAZIONE NON VALIDA: '+e.message,true);for(let v=0;v<5;v++)$('salva'+v).disabled=true;}}
 function encodeDue(p){let a=[];for(let x of p){let [h,m]=x.ora.split(':').map(Number),t=h*60+m;a.push(x.attivo?1:0,t&255,t>>8,x.durata&255,x.durata>>8,x.giorni);}return bytesHex(a);}
-async function caricaProgrammi(locale=false){if(operazione)return;if(bozza){msg('Modifiche non salvate: non sovrascrivo la bozza',true);return;}operazione=true;try{let copia=locale?await api('PROGRAMMILOCALI'):null;let mem=locale?{ok:copia.ok,response:copia.response==='MEMORIA:VUOTA'?'MEMORIA:VUOTA':'MEMORIA:OK'}:await api('MEMORIA');if(!mem.ok)throw Error(mem.response);ultimaMemoria='MEMORIA CAMPO 6: '+(mem.response==='MEMORIA:OK'?'OK':mem.response==='MEMORIA:VUOTA'?'VUOTA':mem.response.replace(/^MEMORIA:/,''));$('memoria').textContent=ultimaMemoria;if(mem.response==='MEMORIA:VUOTA'){revisione=0;programmi=Array.from({length:10},()=>({attivo:false,ora:'00:00',durata:1,giorni:0}));}else{let r=locale?copia:await api('PROGRAMMI');if(!r.ok)throw Error(r.response);let a=r.response.split(':');if(a.length!==4||!/^\d+$/.test(a[1]))throw Error('Formato programmi');let bytes=hexBytes(a[2]);if(crc32(bytes)!==(parseInt(a[3],16)>>>0))throw Error('CRC non valido');revisione=Number(a[1]);programmi=Array.from({length:10},(_,i)=>{let x=bytes.slice(i*6,i*6+6),t=x[1]+256*x[2];return {attivo:!!x[0],ora:String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'),durata:x[3]+256*x[4],giorni:x[5]};});}visualizza();bozza=false;msg(locale?'Programmi locali CASA':'Programmi letti da CAMPO 6');}catch(e){msg('Errore lettura programmi: '+e.message,true);}finally{operazione=false;modificato(false);}}
-async function salvaValvola(v){if(operazione||!online||revisione===null)return;let p;try{p=leggi();valida(p,v);}catch(e){msg('PROGRAMMAZIONE NON VALIDA: '+e.message,true);return;}operazione=true;msg('COMANDO IN CORSO');modificato(false);try{let hex=encodeDue(p.slice(v*2,v*2+2));let r=await api('SALVAV:'+(v+1)+':'+hex+':'+revisione);if(!r.ok)throw Error(r.response);let seq=Number(r.response.split(':').pop());let check=await api('PROGRAMMI');if(!check.ok)throw Error('SALVATAGGIO NON CONFERMATO: rilettura fallita');let parts=check.response.split(':');if(parts.length!==4||Number(parts[1])!==seq)throw Error('SALVATAGGIO NON CONFERMATO');let b=hexBytes(parts[2]);if(crc32(b)!==(parseInt(parts[3],16)>>>0)||bytesHex(b.slice(v*12,v*12+12))!==hex)throw Error('SALVATAGGIO NON CONFERMATO');revisione=seq;programmi.splice(v*2,2,...p.slice(v*2,v*2+2));bozza=false;msg('VALVOLA '+(v+1)+' SALVATA E VERIFICATA');}catch(e){msg('MODIFICA NON RIUSCITA: '+e.message,true);}finally{operazione=false;modificato(false);}}
-async function invia(cmd){if(cmd==='STOP'&&operazione){try{let r=await api(cmd);if(!r.ok)throw Error(r.response);msg('Confermato: '+r.response);}catch(e){msg('STOP NON CONFERMATO: '+e.message,true);}return;}if(operazione)return;operazione=true;msg('COMANDO IN CORSO');document.querySelectorAll('button.apri,button.chiudi').forEach(x=>x.disabled=true);try{let r=await api(cmd);if(!r.ok)throw Error(r.response);msg('Confermato: '+r.response);}catch(e){msg('COMANDO NON CONFERMATO: '+e.message,true);}finally{operazione=false;document.querySelectorAll('button.apri,button.chiudi').forEach(x=>x.disabled=!online);await aggiornaStato(true);}}
-async function aggiornaStato(silenzioso=false){try{if(!silenzioso){let q=await api("STATO");if(!q.ok)throw Error(q.response);}let r=await fetch('/cache',{cache:'no-store'});if(r.status===401){parent.disconnetti();return;}let d=await r.json();online=d.online;$('ultimoStato').textContent='Ultima lettura da CASA: '+new Date().toLocaleTimeString('it-IT',{timeZone:'Atlantic/Canary'});if(d.titolo)$('titoloFirmware').textContent=d.titolo;$('campoStato').textContent='LoRa / CAMPO 6: '+(online?'COLLEGATO':'NON RAGGIUNGIBILE');if(!online){msg('COMUNICAZIONE CAMPO6 INTERROTTA'+(interruzioneUI?' — Dal '+logOra(interruzioneUI):''),true);$('memoria').textContent='MEMORIA CAMPO 6: NON DISPONIBILE';}else if($('messaggio').textContent.startsWith('COMUNICAZIONE CAMPO6 INTERROTTA')){msg('CAMPO 6 COLLEGATO');$('memoria').textContent=ultimaMemoria;}if(!online){statoConfermato='?????';}if(online&&/^[01]{5}$/.test(d.stato)){statoConfermato=d.stato;for(let i=0;i<5;i++){let e=$('v'+(i+1));e.textContent=d.stato[i]==='1'?'APERTA':'CHIUSA';e.className='stato '+(d.stato[i]==='1'?'aperta':'chiusa');}}if(d.dettagli.startsWith('DETTAGLI:')){dettaglio=d.dettagli.slice(9).split(',').map(x=>{x=x.trim();return {tipo:/^[MAC]\d+$/.test(x)?x[0]:'?',sec:Number(x.slice(1))||0};});ultimoDettaglio=Date.now();}if(!operazione)document.querySelectorAll('button.apri,button.chiudi').forEach(x=>x.disabled=!online);modificato(false);}catch(e){online=false;if(!silenzioso)msg('CASA non raggiungibile',true);}}
+function applicaProgrammi(r){
+  if(!r.ok)throw Error(r.response);
+  if(r.response==='MEMORIA:VUOTA'){
+    revisione=0;
+    programmi=Array.from({length:10},()=>({attivo:false,ora:'00:00',durata:1,giorni:0}));
+    return;
+  }
+  const p=r.response.split(':');
+  if(p.length!==4||p[0]!=='PROGRAMMI'||!/^\d+$/.test(p[1])||!(/^[0-9a-f]{8}$/i.test(p[3])))throw Error('Formato programmi non valido');
+  const bytes=hexBytes(p[2]);
+  if(crc32(bytes)!==(parseInt(p[3],16)>>>0))throw Error('CRC programmi non valido');
+  revisione=Number(p[1]);
+  programmi=Array.from({length:10},(_,i)=>{
+    const x=bytes.slice(i*6,i*6+6),t=x[1]+256*x[2];
+    return {attivo:!!x[0],ora:String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'),durata:x[3]+256*x[4],giorni:x[5]};
+  });
+}
+async function caricaProgrammi(locale=false){
+  if(operazione)return;
+  if(bozza){msg('Sono presenti modifiche da salvare.',true);return;}
+  operazione=true;
+  try{
+    let r=await api(locale?'PROGRAMMILOCALI':'PROGRAMMI');
+    const remoto=!locale||r.response==='ERR:COPIA_ASSENTE';
+    if(locale&&remoto)r=await api('PROGRAMMI');
+    applicaProgrammi(r);
+    visualizza();
+    msg(remoto?'Programmi letti da CAMPO 6':'Programmi letti dalla copia CASA');
+  }catch(e){msg('Errore lettura programmi · '+e.message,true);}
+  finally{operazione=false;modificato(false);}
+}
+
+async function salvaValvola(v){
+  if(operazione||!online||revisione===null)return;
+  let p;
+  try{p=leggi();valida(p,v);}catch(e){msg(e.message,true);return;}
+  operazione=true;
+  msg('SALVATAGGIO IN CORSO');
+  modificato(false);
+  try{
+    const coppia=p.slice(v*2,v*2+2),hex=encodeDue(coppia);
+    const r=await api('SALVAV:'+(v+1)+':'+hex+':'+revisione);
+    if(!r.ok||!/^OK:SALVATO:\d+$/.test(r.response))throw Error(r.response);
+    revisione=Number(r.response.split(':').pop());
+    programmi.splice(v*2,2,...coppia);
+    bozza=JSON.stringify(p)!==JSON.stringify(programmi);
+    msg('VALVOLA '+(v+1)+' SALVATA E VERIFICATA');
+  }catch(e){msg('SALVATAGGIO NON CONFERMATO · '+e.message,true);}
+  finally{operazione=false;modificato(false);}
+}
+
+let contatoreStop=0;
+async function invia(cmd){
+  const stop=cmd==='STOP';
+  if(!stop&&operazione)return;
+  const sequenza=stop?++contatoreStop:contatoreStop;
+  if(!stop)operazione=true;
+  msg(stop?'STOP IN CORSO':'COMANDO IN CORSO');
+  if(!stop)document.querySelectorAll('button.apri,button.chiudi').forEach(x=>x.disabled=true);
+  try{
+    const r=await api(cmd);
+    if(!r.ok)throw Error(r.response);
+    if(sequenza===contatoreStop)msg(stop?'STOP confermato · tutte le valvole chiuse':'Confermato · '+r.response);
+  }catch(e){
+    if(sequenza===contatoreStop)msg((stop?'STOP':'COMANDO')+' NON CONFERMATO · '+e.message,true);
+  }finally{
+    if(!stop)operazione=false;
+    aggiornaPulsantiValvole();
+    await aggiornaStato(true);
+  }
+}
+
+const statiBatteria = ['ADC non valido','Normale','Avviso','Protezione','Critica'];
+const toniCampo = ['neutro','positivo','avviso','errore'];
+const toniBatteria = ['errore','positivo','avviso','errore','errore'];
+let verificaStato = false, batteriaCampo = 0, richiestaStato = 0;
+
+async function leggiCacheStato(){
+  const numero = ++richiestaStato;
+  const r = await fetch('/cache',{cache:'no-store'});
+  if(r.status===401){sessioneScaduta();throw Error('Sessione scaduta');}
+  if(!r.ok)throw Error('CASA non raggiungibile');
+  const d = await r.json();
+  if(numero!==richiestaStato)return;
+  online = d.codice===1;
+  batteriaCampo = d.batteria;
+  if(d.titolo)$('titoloFirmware').textContent=d.titolo;
+  const campo=$('campoStato');
+  campo.className=toniCampo[d.codice]||'neutro';
+  campo.textContent='CAMPO 6: '+d.comunicazione+(d.codice===3&&d.dal?' · dal '+logOra(d.dal):'');
+  const memoria=$('memoria');
+  memoria.textContent='MEMORIA CAMPO 6: '+(online||d.codice===2?d.memoria||'IN ATTESA':'NON DISPONIBILE');
+  memoria.className=online&&d.memoria==='OK'?'positivo':online&&d.memoria==='ERRORE'?'errore':'neutro';
+  const bat=$('batteriaCampo');
+  const storico = !online || d.batteria===0;
+  const mv = storico ? d.ultimoMv || d.mv : d.mv;
+  const ultimo = storico && d.ultimoMvUTC && d.ultimoMvUTC!==d.utc ? ' · '+logOra(d.ultimoMvUTC) : '';
+  const nota = storico && mv ? 'Ultima batteria CAMPO 6: ' : 'Batteria CAMPO 6: ';
+  bat.textContent=nota+(mv?((mv/1000).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:3})+' V · '):'')+
+      (d.utc||mv||online?statiBatteria[d.batteria]||'Sconosciuta':'In attesa')+ultimo;
+  bat.className=d.utc||mv||online?toniBatteria[d.batteria]||'neutro':'neutro';
+  $('ultimoStato').textContent='Ultimo aggiornamento CAMPO 6: '+(d.utc?logOra(d.utc):'—');
+  statoConfermato=/^[01]{5}$/.test(d.stato)?d.stato:'?????';
+  for(let i=0;i<5;i++){
+    const e=$('v'+(i+1)), bit=statoConfermato[i];
+    e.textContent=bit==='1'?'APERTA':bit==='0'?'CHIUSA':'SCONOSCIUTO';
+    e.className='stato '+(bit==='1'?'aperta':bit==='0'?'chiusa':'sconosciuto');
+  }
+  dettaglio=d.dettagli.slice(9).split(',').map(x=>({tipo:/^[MAC]\d+$/.test(x)?x[0]:'?',sec:Number(x.slice(1))||0}));
+  ultimoDettaglio=Date.now();
+  if(!operazione)aggiornaPulsantiValvole();
+  modificato(false);
+  countdown();
+  if($('messaggio').textContent==='In attesa di aggiornamento...')msg(d.comunicazione,d.codice===3);
+}
+
+function aggiornaPulsantiValvole(){
+  document.querySelectorAll('button.apri').forEach(x=>x.disabled=!online||batteriaCampo===0||batteriaCampo>=3);
+  document.querySelectorAll('button.chiudi,button.stop').forEach(x=>x.disabled=false);
+}
+
+async function aggiornaStato(silenzioso=false){
+  if(silenzioso){
+    try{await leggiCacheStato();}catch(e){online=false;aggiornaPulsantiValvole();}
+    return;
+  }
+  if(verificaStato)return;
+  verificaStato=true;
+  const pulsanti=[...document.querySelectorAll('button.aggiorna')];
+  pulsanti.forEach(b=>b.disabled=true);
+  msg('AGGIORNAMENTO STATO IN CORSO');
+  let errore='';
+  try{
+    const r=await api('STATO');
+    if(!r.ok)errore=r.response||'Stato non confermato';
+  }catch(e){errore=e.message;}
+  try{await leggiCacheStato();}catch(e){errore=errore||e.message;}
+  finally{
+    verificaStato=false;
+    pulsanti.forEach(b=>b.disabled=false);
+  }
+  msg(errore?'Aggiornamento non confermato · '+errore:'Stato CAMPO 6 aggiornato',!!errore);
+}
+
 async function reteStato(){try{let r=await fetch('/wifi-info');if(!r.ok)return;let d=await r.json();$('reteStato').textContent='Wi-Fi: '+(d.ip==='0.0.0.0'?'NON CONNESSO':d.ssid+' | '+d.ip+' | '+d.rssi+' dBm');}catch(e){$('reteStato').textContent='Wi-Fi: stato non disponibile';}}
 function formatTempo(sec){sec=Math.max(0,Math.floor(sec));return String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');}
 let statoConfermato='?????';
@@ -462,16 +606,14 @@ function countdown(){
  $('dettagliValvole').innerHTML=righe.join('');
 }
 
-// LOG v22: consultazione esplicita, paginazione, filtri sull'intero archivio e CSV.
-const logNomi={1:'Avvio CAMPO 6',2:'Orologio sincronizzato',3:'Errore orologio',4:'Apertura manuale',5:'Chiusura manuale',6:'Apertura automatica',7:'Chiusura automatica',8:'STOP',9:'Programma modificato',10:'Errore',11:'LOG cancellato'};
-let logEventi=new Map(),logSequenza=0,logPrimo=1,logProssimo=0,logTotale=0,logOccupato=false,logInizializzato=false,logStato='';
-function logOra(utc){if(!utc)return 'Ora non disponibile';return new Intl.DateTimeFormat('it-IT',{timeZone:'Atlantic/Canary',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(utc*1000));}
+function logOra(utc){return utc?new Intl.DateTimeFormat("it-IT",{timeZone:"Atlantic/Canary",dateStyle:"short",timeStyle:"medium"}).format(utc*1000):"Ora non disponibile";}
 function mostraScheda(nome){
   for(const id of ['stato','manuale','programmazione','impostazioni']){
     document.getElementById('tab-'+id).hidden=(id!==nome);
     document.querySelector('[data-tab="'+id+'"]').classList.toggle('attiva',id===nome);
   }
   $('messaggioPagina').hidden=nome==='stato';
+  if(nome==='programmazione'&&!bozza)caricaProgrammi(true);
   if(nome==='impostazioni'&&!$('settingsFrame').getAttribute('src'))$('settingsFrame').src='impostazioni.html';requestAnimationFrame(()=>parent.resizeUI());
 }
 // Indicatore soltanto per operazioni avviate dall'utente, non per polling periodico.
@@ -502,7 +644,7 @@ function aggiornaAltezzaTestata(){
 aggiornaAltezzaTestata();
 window.addEventListener('resize',aggiornaAltezzaTestata);
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(aggiornaAltezzaTestata).observe(document.querySelector('.testata'));
-crea();visualizza();modificato(false);document.querySelectorAll('button.apri,button.chiudi').forEach(x=>x.disabled=true);let polling=false;let lastRete=0;async function poll(){if(polling||operazione||atteseUI||parent.casaBusy())return;polling=true;try{await aggiornaStato(true);if(!operazione&&!atteseUI)await controllaAllarmi();if(Date.now()-lastRete>30000&&!operazione&&!atteseUI){lastRete=Date.now();await reteStato();await leggiOraCasa();}}finally{polling=false;}}poll();setInterval(poll,10000);setInterval(countdown,1000);setInterval(mostraOraCasa,1000);
+crea();visualizza();modificato(false);aggiornaPulsantiValvole();let polling=false;let lastRete=0;async function poll(){if(polling||operazione||atteseUI||parent.casaBusy())return;polling=true;try{await aggiornaStato(true);if(!operazione&&!atteseUI)await controllaAllarmi();if(Date.now()-lastRete>30000&&!operazione&&!atteseUI){lastRete=Date.now();await reteStato();await leggiOraCasa();}}finally{polling=false;}}poll();setInterval(poll,10000);setInterval(countdown,1000);setInterval(mostraOraCasa,1000);
 new ResizeObserver(()=>parent.resizeUI()).observe(document.body);
 let ultimoTouch=0;function touch(){if(Date.now()-ultimoTouch<5000||parent.casaBusy())return;ultimoTouch=Date.now();fetch('/touch',{method:'POST'}).then(r=>{if(r.status===401)parent.disconnetti();}).catch(()=>{});}window.addEventListener('pointerdown',touch);window.addEventListener('keydown',touch);
 </script>

@@ -1,5 +1,23 @@
 <!doctype html><html lang="it"><head><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{font:16px Arial;max-width:none;margin:0 auto;padding:16px;overflow-wrap:anywhere}label{display:block;margin:16px 0}input{display:block;width:100%;padding:9px;box-sizing:border-box}button{padding:10px;max-width:100%;white-space:normal}pre{overflow-wrap:anywhere}select{max-width:100%}.in-attesa::before{content:"";display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-right:8px;animation:gira34 .7s linear infinite}@keyframes gira34{to{transform:rotate(360deg)}}</style></head>
+<style>body{font:16px Arial;max-width:none;margin:0 auto;padding:16px;overflow-wrap:anywhere}label{display:block;margin:16px 0}input{display:block;width:100%;padding:9px;box-sizing:border-box}button{padding:10px;max-width:100%;white-space:normal}pre{overflow-wrap:anywhere}select{max-width:100%}.in-attesa::before{content:"";display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-right:8px;animation:gira34 .7s linear infinite}@keyframes gira34{to{transform:rotate(360deg)}}.positivo{color:#176b32}.avviso{color:#9e4b02}.errore{color:#b00020}.neutro{color:#222}
+.diag-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.diag-grid section{background:#f7faf8;border:1px solid #d5e0d9;border-radius:8px;padding:12px;min-width:0}
+.diag-grid h4{margin:0 0 8px}.diag-grid dl,.diag-grid dd{margin:0}
+.diag-grid dl div{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #dde5e0;padding:5px 0}
+.diag-grid dd{font-weight:bold;text-align:right}
+.storico{width:100%;margin-top:16px}.storico-intestazione{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.storico-intestazione h3{margin:0 auto 0 0}.storico-intestazione label{margin:0}
+.storico-intestazione select{padding:7px}.soglie{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin:12px 0}
+.soglie span::before{content:'';display:inline-block;width:16px;border-top:2px dashed var(--soglia);margin-right:5px;vertical-align:middle}
+.area-grafico{position:relative;width:100%;overflow:hidden;border:1px solid #d5e0d9;border-radius:8px;background:#fff}
+#storicoGrafico{display:block;width:100%;height:265px}
+#graficoTooltip{position:absolute;top:3px;white-space:nowrap;pointer-events:none;background:#fff;border:1px solid #111;
+ padding:5px;border-radius:4px;color:#111;font-size:12px}
+#graficoMessaggio,#statoTrasferimento{margin:8px 0 0;font-size:13px}
+@media(max-width:1050px){.diag-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.diag-grid{grid-template-columns:minmax(0,1fr)}}
+
+</style></head>
 <body><h2 id="titoloImpostazioni">IRRIGAZIONE LORA</h2><h3>Modifica password</h3>
 <form onsubmit="event.preventDefault();top.casaFetch('/cambia-password',{method:'POST',body:new URLSearchParams(new FormData(this))}).then(async r=>
 <label>Password attuale<input type="password" name="attuale" autocomplete="current-password" required></label>
@@ -12,7 +30,32 @@
 <label>SSID<input id="ssidNuovo" maxlength="32"></label><label>Password Wi-Fi<input id="pwdNuova" type="password" maxlength="64"></label>
 <button onclick="salvaWifi()">SALVA E CONNETTI</button><p id="wifiMsg"></p>
 <p>Accesso emergenza: CASA_SETUP, 192.168.4.1. Password dedicata nel monitor seriale. PRG per 5 secondi.</p>
-<hr><h3>Diagnostica LoRa</h3><button onclick="diag('SCANLORA')">RICERCA CAMPO 6</button> <button onclick="diag('CADLORA')">SCANSIONE AMBIENTALE LORA</button><pre id="loraRis" style="white-space:pre-wrap"></pre><hr><h3>Manutenzione CAMPO 6</h3><button onclick="diag('DIAGMEM')">DIAGNOSTICA MEMORIA</button> <button onclick="if(confirm('Riavviare CAMPO 6? Solo con valvole chiuse e nessuna irrigazione imminente.'))diag('REBOOT')">RIAVVIA CAMPO 6</button> <button style="color:#a00000" onclick="if(confirm('Cancellare programmi e LOG di CAMPO 6? Solo con valvole chiuse e nessuna irrigazione imminente.')&&confirm('RESET DEFINITIVO: confermare?'))diag('RESETCAMPO')">RESET COMPLETO CAMPO 6</button><pre id="manutRis" style="white-space:pre-wrap"></pre>
+<hr><h3>Diagnostica LoRa</h3><button onclick="diag('SCANLORA')">RICERCA CAMPO 6</button> <button onclick="diag('CADLORA')">SCANSIONE AMBIENTALE LORA</button><pre id="loraRis" style="white-space:pre-wrap"></pre><hr><h3>Manutenzione CAMPO 6</h3><button onclick="diag('DIAGMEM')">DIAGNOSTICA MEMORIA</button> <button onclick="if(confirm('Riavviare CAMPO 6? Solo con valvole chiuse e nessuna irrigazione imminente.'))diag('REBOOT')">RIAVVIA CAMPO 6</button> <button style="color:#a00000" onclick="if(confirm('Cancellare programmi e LOG di CAMPO 6? Solo con valvole chiuse e nessuna irrigazione imminente.')&&confirm('RESET DEFINITIVO: confermare?'))diag('RESETCAMPO')">RESET COMPLETO CAMPO 6</button><p id="manutRis" role="status"></p>
+<div id="diagSezioni" class="diag-grid"></div>
+<section class="storico">
+ <div class="storico-intestazione">
+  <h3>Storico batteria</h3>
+  <label for="periodoBatteria">Periodo</label>
+  <select id="periodoBatteria">
+   <option value="1">24 ore</option><option value="3">3 giorni</option>
+   <option value="7">7 giorni</option><option value="30">30 giorni</option>
+  </select>
+ </div>
+ <div class="soglie" aria-label="Soglie batteria">
+  <span style="--soglia:#2d8a52">12,60 V · ripristino</span>
+  <span style="--soglia:#b58a00">12,40 V · avviso</span>
+  <span style="--soglia:#d46613">12,00 V · protezione</span>
+  <span style="--soglia:#bf3030">11,80 V · critica</span>
+ </div>
+ <div class="area-grafico">
+  <canvas id="storicoGrafico" aria-label="Grafico della tensione della batteria nel tempo"></canvas>
+  <output id="graficoTooltip" hidden></output>
+ </div>
+ <p id="graficoMessaggio" role="status"></p>
+ <p id="statoTrasferimento" role="status"></p>
+</section>
+
+
 <script>window.fetch=(...a)=>top.casaFetch(...a);</script><script>
 async function req(u,o){let r=await fetch(u,o);if(!r.ok)throw Error('HTTP '+r.status);return r.json();}
 async function infoWifi(){try{let c=await req("/cache");if(c.titolo)document.getElementById("titoloImpostazioni").textContent=c.titolo;let j=await req('/wifi-info');document.getElementById('wifiInfo').textContent=j.ssid+' | '+j.ip+' | '+j.rssi+' dBm | '+j.esito;}catch(e){}}
@@ -22,8 +65,253 @@ setTimeout(aggiornaWifiInfo,0);
 async function scanWifi(){let el=document.getElementById('wifiRis');el.textContent='SCANSIONE IN CORSO';try{await req('/wifi-scan',{method:'POST'});for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,500));let j=await req('/wifi-scan');if(j.pending)continue;let sel=document.getElementById('reti');sel.replaceChildren(new Option('Seleziona rete',''));el.textContent=j.reti.map(x=>{sel.add(new Option(x.ssid,x.ssid));return x.ssid+' | '+x.rssi+' dBm | CH '+x.ch+' | Auth '+x.auth+' | '+x.bssid;}).join('\n')||'Nessuna rete';return;}throw Error('Timeout');}catch(e){el.textContent=e.message;}}
 async function salvaWifi(){let el=document.getElementById('wifiMsg');if(!confirm('La connessione web potrebbe interrompersi. Continuare?'))return;try{await req('/wifi-save',{method:'POST',body:new URLSearchParams({ssid:document.getElementById('ssidNuovo').value,pwd:document.getElementById('pwdNuova').value})});document.getElementById('pwdNuova').value='';el.textContent='Tentativo in corso. Ricollegarsi alla nuova rete o a CASA_SETUP se necessario.';}catch(e){el.textContent=e.message;}}
 let diagInCorso=false;
-async function diag(cmd){if(diagInCorso)return;diagInCorso=true;let el=document.getElementById(['SCANLORA','CADLORA'].includes(cmd)?'loraRis':'manutRis');el.textContent='OPERAZIONE IN CORSO';try{let j=await req('/api?cmd='+cmd);const id=j.id;const limite=Date.now()+90000;while(j.pending&&Date.now()<limite){await new Promise(r=>setTimeout(r,500));j=await req('/risultato?id='+id);}el.textContent=j.pending?'Timeout: esito non disponibile':(j.response||'Risposta assente');}catch(e){el.textContent=e.message;}finally{diagInCorso=false;}}
+async function diag(cmd){
+ if(diagInCorso)return;
+ diagInCorso=true;
+ let stato=document.getElementById(['SCANLORA','CADLORA'].includes(cmd)?'loraRis':'manutRis');
+ stato.className='neutro';
+ stato.textContent='OPERAZIONE IN CORSO';
+ try{
+   let j=await req('/api?cmd='+cmd), id=j.id;
+   const limite=Date.now()+90000;
+   while(j.pending&&Date.now()<limite){
+     await pausa(500);
+     j=await req('/risultato?id='+id);
+   }
+   if(j.pending||!j.ok)throw Error(j.pending?'Timeout · esito non disponibile':j.response||'Risposta assente');
+   stato.className='positivo';
+   if(cmd==='DIAGMEM'){
+     renderDiagnostica(j.response);
+     stato.textContent='Diagnostica aggiornata';
+     controllaTrasferimentoBatteria();
+   }else stato.textContent=j.response;
+ }catch(e){stato.className='errore';stato.textContent=e.message;}
+ finally{diagInCorso=false;}
+}
 for(const name of ['scanWifi','salvaWifi','diag']){const fn=window[name];window[name]=async function(...args){const b=document.activeElement;if(b?.tagName==='BUTTON'){b.disabled=true;b.dataset.old=b.textContent;b.classList.add('in-attesa');}try{return await fn(...args);}finally{if(b?.dataset.old){b.classList.remove('in-attesa');b.textContent=b.dataset.old;b.disabled=false;delete b.dataset.old;}}};}
+const el=id=>document.getElementById(id);
+const fmtCanarie=new Intl.DateTimeFormat('it-IT',{timeZone:'Atlantic/Canary',dateStyle:'short',timeStyle:'medium'});
+const fmtAsse=new Intl.DateTimeFormat('it-IT',{timeZone:'Atlantic/Canary',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const soglie=[[12.60,'#2d8a52'],[12.40,'#b58a00'],[12.00,'#d46613'],[11.80,'#bf3030']];
+const pausa=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const voltage=(v,d=3)=>v.toLocaleString('it-IT',{minimumFractionDigits:d,maximumFractionDigits:d})+' V';
+const fmtByte=v=>Number.isFinite(Number(v))&&v!==''?Number(v).toLocaleString('it-IT')+' byte':'—';
+const fmtOra=v=>Number(v)>0?fmtCanarie.format(Number(v)*1000):'Non disponibile';
+const durata=v=>Number.isFinite(Number(v))?[Math.floor(v/3600),Math.floor(v/60)%60,v%60].map(n=>String(n).padStart(2,'0')).join(':'):'—';
+const stati={OK:['OK','positivo'],VUOTA:['Vuota','neutro'],BACKUP:['Backup attivo','avviso'],CORROTTO:['Corrotto','errore'],
+ ERRORE:['Errore','errore'],LOW:['Avviso','avviso'],PROT:['Protezione','errore'],CRIT:['Critica','errore'],ADC:['ADC non valido','errore']};
+const motivi=['Sconosciuto','Accensione','Reset esterno','Software','Eccezione','Watchdog interrupt','Watchdog task',
+ 'Watchdog','Risveglio Deep Sleep','Tensione insufficiente','SDIO','USB','JTAG','eFuse','Disturbo di alimentazione','CPU bloccata'];
+const coppia=(v,tono='neutro')=>[v,tono];
+const stato=v=>stati[v]||coppia(v||'—','errore');
+const batVal=v=>Number(v)>0?voltage(Number(v)):'—';
+
+function renderDiagnostica(r){
+ const parti=r.split(' | CASA ');
+ if(parti.length!==2||!parti[0].startsWith('DIAGMEM:'))throw Error('Formato diagnostica incompleto');
+ const campi=t=>Object.fromEntries(t.map(x=>x.split('=')).filter(p=>p.length===2));
+ const c=campi(parti[0].slice(8).split(';'));
+ const h=campi(parti[1].trim().split(/\s+/));
+ const lista=[
+  ['GENERALE',[
+    ['Programmi',stato(c.PROGRAMMI)],['LOG',stato(c.LOG)],['Numero eventi',coppia(c.EVENTI||'0')],
+    ['Eventi non validi',coppia(c.INVALIDI||'0',Number(c.INVALIDI)?'errore':'neutro')],
+    ['Orologio',c.SYNC==='1'?coppia('Sincronizzato','positivo'):coppia('In attesa','avviso')],
+    ['Ultima sincronizzazione',coppia(fmtOra(c.LASTSYNC))]]],
+  ['CAMPO',[
+    ['RAM libera',coppia(fmtByte(c.HEAP))],['RAM minima',coppia(fmtByte(c.MIN))],
+    ['Archivio totale',coppia(fmtByte(c.FS_T))],['Archivio occupato',coppia(fmtByte(c.FS_U))],
+    ['Uptime',coppia(durata(c.UP))],['Motivo riavvio',coppia(motivi[Number(c.RESET)]||'Codice '+(c.RESET||'—'))]]],
+  ['BATTERIA',[
+    ['Attuale',coppia(batVal(c.BAT),c.BS==='OK'?'positivo':stato(c.BS)[1])],
+    ['Minima',coppia(batVal(c.BMIN))],['Massima',coppia(batVal(c.BMAX))],
+    ['ADC',coppia(c.ADC?c.ADC+' mV':'—',c.BS==='ADC'?'errore':'neutro')],['Stato',stato(c.BS)]]],
+  ['CASA',[
+    ['RAM libera',coppia(fmtByte(h.HEAP))],['RAM minima',coppia(fmtByte(h.MIN))],
+    ['RAM interna libera',coppia(fmtByte(h.INT))],['RAM interna minima',coppia(fmtByte(h.IMIN))],
+    ['Blocco libero massimo',coppia(fmtByte(h.MAXBLOCK))],['PSRAM libera',coppia(fmtByte(h.PS))],
+    ['PSRAM totale',coppia(fmtByte(h.PT))],['LOG',stato(h.LOG)]]]
+ ];
+ const griglia=el('diagSezioni');
+ griglia.replaceChildren();
+ for(const [titolo,dati] of lista){
+  const area=griglia.appendChild(document.createElement('section'));
+  area.appendChild(document.createElement('h4')).textContent=titolo;
+  const dl=area.appendChild(document.createElement('dl'));
+  for(const [nome,[valore,tono]] of dati){
+   const riga=dl.appendChild(document.createElement('div'));
+   riga.appendChild(document.createElement('dt')).textContent=nome;
+   const dd=riga.appendChild(document.createElement('dd'));
+   dd.textContent=valore;
+   dd.className=tono;
+  }
+ }
+}
+
+let serie=[], ultimoGrafico=0, richiestaGrafico=0, richiestaBat=0, ultimoDisegno=null;
+const canvas=el('storicoGrafico');
+
+function tangentiPchip(p){
+ const n=p.length;
+ if(n<2)return n?[0]:[];
+ const h=[],delta=[];
+ for(let i=0;i<n-1;i++){h.push(p[i+1][0]-p[i][0]);delta.push((p[i+1][1]-p[i][1])/h[i]);}
+ if(n===2)return [delta[0],delta[0]];
+ const bordo=(a,b,d,e)=>{
+   let m=((2*a+b)*d-a*e)/(a+b);
+   if(Math.sign(m)!==Math.sign(d))return 0;
+   if(Math.sign(d)!==Math.sign(e)&&Math.abs(m)>3*Math.abs(d))m=3*d;
+   return m;
+ };
+ const m=[bordo(h[0],h[1],delta[0],delta[1])];
+ for(let i=1;i<n-1;i++){
+   const a=delta[i-1],b=delta[i];
+   if(!a||!b||Math.sign(a)!==Math.sign(b)){m.push(0);continue;}
+   const w1=2*h[i]+h[i-1],w2=h[i]+2*h[i-1];
+   m.push((w1+w2)/(w1/a+w2/b));
+ }
+ m.push(bordo(h[n-2],h[n-3],delta[n-2],delta[n-3]));
+ return m;
+}
+
+function disegnaGrafico(){
+ const box=canvas.getBoundingClientRect();
+ const w=Math.round(box.width),h=Math.round(box.height);
+ if(!w||!h)return;
+ const dpr=window.devicePixelRatio||1;
+ canvas.width=w*dpr;canvas.height=h*dpr;
+ const c=canvas.getContext('2d');
+ c.scale(dpr,dpr);
+ c.fillStyle='#fff';c.fillRect(0,0,w,h);
+ const l=48,r=w-12,t=16,b=h-33;
+ const fino=ultimoGrafico||Math.floor(Date.now()/1000);
+ const da=fino-Number(el('periodoBatteria').value)*86400;
+ let lo=11.8,hi=12.6;
+ const dati=serie.flat();
+ for(const p of dati){lo=Math.min(lo,p[1]/1000);hi=Math.max(hi,p[1]/1000);}
+ lo-=.20;hi+=.20;
+ const passo=hi-lo>2.6?.5:.2;
+ lo=Math.floor((lo+1e-8)/passo)*passo;hi=Math.ceil((hi-1e-8)/passo)*passo;
+ const x=u=>l+(u-da)*(r-l)/(fino-da),y=v=>b-(v-lo)*(b-t)/(hi-lo);
+ c.font='11px Arial';c.strokeStyle='#ddd';c.fillStyle='#222';c.lineWidth=1;
+ for(let v=lo;v<=hi+1e-8;v+=passo){
+   const py=y(v);c.beginPath();c.moveTo(l,py);c.lineTo(r,py);c.stroke();
+   c.textAlign='right';c.fillText(v.toFixed(1).replace('.',',')+' V',l-5,py+4);
+ }
+ c.textAlign='center';
+ const n=w>650?5:w>420?3:2;
+ for(let i=0;i<=n;i++){
+   const u=da+(fino-da)*i/n,px=x(u);
+   c.beginPath();c.moveTo(px,b);c.lineTo(px,b+4);c.stroke();
+   c.textAlign=i===0?'left':i===n?'right':'center';
+   c.fillText(fmtAsse.format(u*1000),px,b+19);
+ }
+ for(const [v,colore] of soglie){
+   c.strokeStyle=colore;c.setLineDash([5,4]);c.beginPath();
+   c.moveTo(l,y(v));c.lineTo(r,y(v));c.stroke();
+ }
+ c.setLineDash([]);c.strokeStyle='#111';c.fillStyle='#111';c.lineWidth=1.6;
+ c.save();
+ c.beginPath();c.rect(l,t,r-l,b-t);c.clip();
+ for(const segmento of serie){
+   const p=[],verticali=[];
+   for(const [u,mv] of segmento){
+     if(p.length&&p.at(-1)[0]===u){
+       verticali.push([u,p.at(-1)[1],mv/1000]);
+       continue;
+     }
+     p.push([u,mv/1000]);
+   }
+   if(!p.length)continue;
+   if(p.length===1){c.beginPath();c.arc(x(p[0][0]),y(p[0][1]),2,0,Math.PI*2);c.fill();}
+   else{
+     const m=tangentiPchip(p);
+     c.beginPath();c.moveTo(x(p[0][0]),y(p[0][1]));
+     for(let i=1;i<p.length;i++){
+       const [u0,v0]=p[i-1],[u1,v1]=p[i],d=(u1-u0)/3;
+       c.bezierCurveTo(x(u0+d),y(v0+m[i-1]*d),x(u1-d),y(v1-m[i]*d),x(u1),y(v1));
+     }
+     c.stroke();
+   }
+   for(const [u,a,z] of verticali){c.beginPath();c.moveTo(x(u),y(a));c.lineTo(x(u),y(z));c.stroke();}
+ }
+ c.restore();
+ if(!dati.length){c.textAlign='center';c.fillText('Nessuna misura con data valida',l+(r-l)/2,t+(b-t)/2-12);}
+ ultimoDisegno={dati:dati.sort((a,b)=>a[0]-b[0]),da,fino,l,r};
+}
+
+function mostraTooltip(ev){
+ if(!ultimoDisegno?.dati.length)return;
+ const {dati,da,fino,l,r}=ultimoDisegno;
+ const px=ev.clientX-canvas.getBoundingClientRect().left;
+ if(px<l||px>r){el('graficoTooltip').hidden=true;return;}
+ const u=da+(fino-da)*(px-l)/(r-l);
+ let a=0,b=dati.length-1;
+ while(a<b){const m=(a+b)>>1;if(dati[m][0]<u)a=m+1;else b=m;}
+ const p=a&&Math.abs(dati[a-1][0]-u)<Math.abs(dati[a][0]-u)?dati[a-1]:dati[a];
+ const t=el('graficoTooltip');
+ if(Math.abs(p[0]-u)>Math.max(120,(fino-da)*.02)){t.hidden=true;return;}
+ t.textContent=fmtCanarie.format(p[0]*1000)+' · '+voltage(p[1]/1000);
+ t.hidden=false;
+ t.style.left=Math.max(2,Math.min(px-t.offsetWidth/2,canvas.clientWidth-t.offsetWidth-2))+'px';
+}
+canvas.addEventListener('pointermove',mostraTooltip);
+canvas.addEventListener('pointerdown',mostraTooltip);
+canvas.addEventListener('pointerleave',()=>el('graficoTooltip').hidden=true);
+new ResizeObserver(disegnaGrafico).observe(canvas);
+
+async function caricaGrafico(){
+ const id=++richiestaGrafico;
+ const giorni=el('periodoBatteria').value;
+ let prima=0,fino=0,precedente=0,segmenti=[],segmento=[];
+ el('graficoTooltip').hidden=true;
+ el('graficoMessaggio').textContent='Lettura dello storico CASA in corso…';
+ try{
+   do{
+     const q=new URLSearchParams({giorni,prima,fino,precedente});
+     const d=await req('/batteria?'+q);
+     if(id!==richiestaGrafico)return;
+     if(!d.ok)throw Error(d.errore||'Storico non disponibile');
+     if(prima&&d.next>=prima)throw Error('Paginazione dello storico interrotta');
+     for(const [utc,mv,stacco] of d.punti){
+       if(stacco&&segmento.length){segmenti.push(segmento);segmento=[];}
+       segmento.push([utc,mv]);
+     }
+     prima=d.next;fino=d.fino;precedente=d.precedente;
+     if(segmento.length||segmenti.length){
+       serie=[...segmenti,segmento].filter(v=>v.length).map(v=>[...v].reverse());
+       ultimoGrafico=fino;disegnaGrafico();
+     }
+   }while(prima);
+   serie=[...segmenti,segmento].filter(v=>v.length).map(v=>[...v].reverse());
+   ultimoGrafico=fino;disegnaGrafico();
+   el('graficoMessaggio').textContent=serie.length?'Storico presente nella cache CASA.':'Nessuna misura disponibile per questo periodo.';
+ }catch(e){if(id===richiestaGrafico)el('graficoMessaggio').textContent=e.message;}
+}
+el('periodoBatteria').addEventListener('change',()=>{serie=[];ultimoGrafico=0;disegnaGrafico();caricaGrafico();});
+
+async function controllaTrasferimentoBatteria(){
+ const id=++richiestaBat;
+ const inizio=Date.now();
+ const msg=el('statoTrasferimento');
+ msg.textContent='Storico CAMPO 6 · trasferimento in corso…';
+ try{
+   while(id===richiestaBat&&Date.now()-inizio<900000){
+     await pausa(2500);
+     const s=await req('/batstatus');
+     if(id!==richiestaBat)return;
+     if(!s.sincronizza){
+       msg.textContent=s.errore?'Storico CAMPO 6 · '+s.errore:'Storico CAMPO 6 · sincronizzato';
+       msg.className=s.errore?'errore':'positivo';
+       await caricaGrafico();
+       return;
+     }
+   }
+ }catch(e){if(id===richiestaBat){msg.textContent=e.message;msg.className='errore';}}
+}
+
+
+caricaGrafico();
 </script><hr><h3>Audio allarmi</h3><label><input type="checkbox" id="audio" style="display:inline;width:auto"> Audio allarmi attivo</label>
 <button type="button" onclick="prova()">PROVA AUDIO (5 bip)</button>
 <p id="esitoAudio" aria-live="polite"></p>
