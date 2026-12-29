@@ -234,17 +234,7 @@ input[type="number"] {
   line-height: 1.5;
 }
 
-#logSezione select,#logSezione input {padding:7px;max-width:100%;box-sizing:border-box}
-#logSezione table {border-collapse:collapse;width:100%;font-size:13px}
-#logSezione th,#logSezione td {border-bottom:1px solid #ddd;padding:6px 4px;text-align:left}
-#logSezione .log-scroll {overflow-x:visible}
-#logSezione table{table-layout:fixed;overflow-wrap:anywhere}
 *{box-sizing:border-box} pre{white-space:pre-wrap;overflow-wrap:anywhere} button{max-width:100%;white-space:normal} .programma{min-width:0} .campo input{max-width:100%} .testata strong{overflow-wrap:anywhere} @media(max-width:600px){#logSezione th,#logSezione td{font-size:11px;padding:4px 2px}.fasce{grid-template-columns:repeat(2,minmax(0,1fr))}.giorni{flex-wrap:wrap}}
-#logSezione .log-filtri {display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:10px 0}
-#logSezione .log-filtri label {display:flex;flex-direction:column;gap:4px;font-size:13px}
-#logSezione button {background:#2468a0;color:white}
-#logSezione button.danger {background:#a62222}
-#logSezione button:disabled {opacity:.45}
  
 /* CASA v25 — schede, barra fissa e indicatore di attesa */
 .testata{position:sticky;top:0;z-index:110;display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 16px;background:#e7f3eb;border-radius:8px;flex-wrap:wrap}
@@ -267,7 +257,7 @@ body{padding:6px;overflow-wrap:anywhere}.testata{position:static;gap:4px;padding
 
 <body>
 
-<header class="testata"><span style="font-size:12px;color:#176b32">Bluetooth collegato · PWA v44</span><strong id="titoloFirmware">IRRIGAZIONE LORA</strong>
+<header class="testata"><span style="font-size:12px;color:#176b32">Bluetooth collegato · PWA v46</span><strong id="titoloFirmware">IRRIGAZIONE LORA</strong>
 <nav class="schede" aria-label="Navigazione">
 <button class="scheda attiva" data-tab="stato" onclick="mostraScheda('stato')">Stato</button>
 <button class="scheda" data-tab="manuale" onclick="mostraScheda('manuale')">Manuale</button>
@@ -322,7 +312,7 @@ body{padding:6px;overflow-wrap:anywhere}.testata{position:static;gap:4px;padding
 <section id="tab-impostazioni" class="pagina-tab" hidden>
 <h2>IMPOSTAZIONI</h2>
 <div class="sezione"><p class="nota">Configurazione di CASA. La modifica password mantiene la procedura protetta esistente.</p>
-<iframe title="Impostazioni CASA" id="settingsFrame" class="impostazioni-frame"></iframe></div>
+<iframe title="Impostazioni CASA" id="settingsFrame" class="impostazioni-frame" scrolling="no"></iframe></div>
 </section>
 </div>
 
@@ -379,7 +369,7 @@ async function controllaAllarmi(){
 let orologioBase=0, orologioRicevuto=0;
 let dettaglio=[{tipo:'C',sec:0},{tipo:'C',sec:0},{tipo:'C',sec:0},{tipo:'C',sec:0},{tipo:'C',sec:0}];
 const $=id=>document.getElementById(id);
-function msg(t,errore=false){for(const id of ['messaggio','messaggioPagina']){$(id).textContent=t;$(id).style.color=errore?'#b00020':/IN CORSO/i.test(t)?'#555':'#176b32';}}
+function msg(t,errore=false){t=String(t).replace(/Failed to fetch|NetworkError when attempting to fetch resource\.|Load failed/gi,'Connessione a CASA interrotta o risposta non ricevuta');for(const id of ['messaggio','messaggioPagina']){$(id).textContent=t;$(id).style.color=errore?'#b00020':/IN CORSO/i.test(t)?'#555':'#176b32';}}
 function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=c&1?(c>>>1)^0xedb88320:c>>>1;}return (~c)>>>0;}
 function bytesHex(a){return a.map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();}
 function hexBytes(s){if(!/^[0-9a-f]{120}$/i.test(s))throw Error('Dati non validi');return Array.from({length:60},(_,i)=>parseInt(s.slice(i*2,i*2+2),16));}
